@@ -59,8 +59,8 @@ The application provides:
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/dshark9/cheetah-app.git
-cd cheetah-app
+git clone https://github.com/dshark9/cheetah.git
+cd cheetah
 ```
 
 2. Create and activate a virtual environment:
@@ -150,3 +150,4 @@ This project is provided for educational and development use.
 ## Author
 
 Created and maintained by dshark9.
+
