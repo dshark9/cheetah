@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<h2 class="text-center">Find Shortest Path</h2>
+<hr />
+<form id="path-form" class="text-center">
+    <div style="width: 90%;">
+        <label>
+            Start Node:
+            <select id="start_node" required></select>
+        </label>
+    </div>
+    <div style="width: 90%;">
+        <label>
+            Goal Node:
+            <select id="goal_node" required></select>
+        </label>
+    </div>
+    <div style="width: 90%;">
+        <button type="submit">Find Path</button>
+    </div>
+    <div style="width: 90%;">
+        <label id="exect_time"></label>
+    </div>
+</form>
+<hr />
+<!-- Map Container -->
+<div id="map" style="height: 500px; margin-top: 20px;"></div>
+
+<p id="message"></p>
+
+<!-- Modal -->
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="node-modal">
+    <div class="modal-header">Node Information</div>
+    <div class="modal-body">
+        <label>
+            Node name:
+            <input type="text" id="node-name" required>
+        </label>
+        <label>
+            Latitude:
+            <input type="number" step="0.01" id="lat-coord" required>
+        </label>
+        <label>
+            Longitude:
+            <input type="number" step="0.01" id="lng-coord" required>
+        </label>
+    </div>
+    <div class="modal-footer">
+        <button id="save-node">Save</button>
+        <button id="close-modal">Cancel</button>
+    </div>
+</div>
+
+<script>
+
+    const nodesApiUrl = "/api/nodes";
+    const pathApiUrl = "/api/shortest_path";
+
+    const map = L.map("map").setView([38.183209, -85.697870], 17); // Louisville view
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+    let pathLayer = null;
+    let layerGroup = L.layerGroup().addTo(map);
+
+    function onMapClick(e) {
+        //alert("You clicked the map at " + e.latlng);
+        openModal(e.latlng);
+    }
+    map.on('click', onMapClick);
+
+    // Load all nodes into dropdowns
+    async function loadNodes() {
+        const response = await fetch(nodesApiUrl);
+        const nodes = await response.json();
+
+        const startNodeSelect = document.getElementById("start_node");
+        const goalNodeSelect = document.getElementById("goal_node");
+        startNodeSelect.innerHTML = "";
+        goalNodeSelect.innerHTML = "";
+
+        const option = `<option value="-1">Select...</option>`;
+        startNodeSelect.innerHTML += option;
+        goalNodeSelect.innerHTML += option;
+
+        nodes.forEach(node => {
+            const option = `<option value="${node.name}">${node.name}</option>`;
+            startNodeSelect.innerHTML += option;
+            goalNodeSelect.innerHTML += option;
+        });
+    }
+
+    // Find and display the shortest path
+    document.getElementById("path-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const startNode = document.getElementById("start_node").value;
+        const goalNode = document.getElementById("goal_node").value;
+
+        const response = await fetch(pathApiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ start_node: startNode, goal_node: goalNode })
+        });
+        const result = await response.json();
+        const messageEl = document.getElementById("message");
+        messageEl.textContent = result.message;
+        const execution_time = document.getElementById("exect_time");
+        execution_time.innerHTML = `Execution time:  ${result.algorithm_execution_time} ms`;
+        
+
+        if (layerGroup)
+            layerGroup.clearLayers();
+        if (pathLayer) {
+            pathLayer.clearLayers();
+            map.removeLayer(pathLayer);
+        }
+        if (result.path_coords && result.path_coords.length > 0) {
+
+            var latLngs = result.path_coords.map(function (c) {
+                //var marker = L.marker(c).addTo(layerGroup);
+                return {
+                    lat: c[0],
+                    lng: c[1]
+                };
+            });
+
+            // 4. 
+            var pathLayer = L.polyline(result.path_coords, { color: 'red', weight: 9 })
+                .addTo(layerGroup);
+            // var path = L.polyline.antPath(
+            //     latlngs,
+            //     {
+            //         "delay": 100,
+            //         "dashArray": [10, 20],
+            //         "weight": 5,
+            //         "color": "#00FF00",
+            //         "pulseColor": "#FFFFFF",
+            //         "paused": false,
+            //         "reverse": false,
+            //         "hardwareAccelerated": true
+            //     });
+            // 5. 
+            // map.addLayer(path);
+            map.fitBounds(pathLayer.getBounds());
+        }
+    });
+
+    // Load nodes on page load
+    loadNodes();
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // modal
+    const modal = document.getElementById("node-modal");
+    const overlay = document.getElementById("overlay");
+    const closeModalButton = document.getElementById("close-modal");
+    const saveNodeButton = document.getElementById("save-node");
+
+    // Function to open the modal
+    function openModal(latlng) {
+        // alert("typeOf" + JSON.stringify(latlng));
+        document.getElementById("node-name").value = "";
+        document.getElementById("lat-coord").value = latlng.lat
+        document.getElementById("lng-coord").value = latlng.lng;
+
+        modal.style.display = "block";
+        overlay.style.display = "block";
+    }
+
+    // Function to close the modal
+    function closeModal() {
+        modal.style.display = "none";
+        overlay.style.display = "none";
+        clearModalFields();
+    }
+
+    // Function to clear modal fields
+    function clearModalFields() {
+        document.getElementById("node-name").value = "";
+        document.getElementById("lat-coord").value = "";
+        document.getElementById("lng-coord").value = "";
+    }
+
+    // Function to save node information
+    async function saveNode() {
+        const nam = document.getElementById("node-name").value.trim();
+        const lat = parseFloat(document.getElementById("lat-coord").value);
+        const lng = parseFloat(document.getElementById("lng-coord").value);
+
+        if (!nam || isNaN(lat) || isNaN(lng)) {
+            alert("Please fill in all fields correctly.");
+            return;
+        }
+
+        try {
+            const response = await fetch(nodesApiUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: nam, latitude: lat, longitude: lng }),
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                alert("Node saved successfully!");
+            } else {
+                alert("Failed to save node: " + result.message);
+            }
+            closeModal();
+        } catch (error) {
+            console.error("Error saving node:", error);
+            alert("An error occurred while saving the node.");
+        }
+    }
+
+    // Event listeners
+    closeModalButton.addEventListener("click", closeModal);
+    overlay.addEventListener("click", closeModal);
+    saveNodeButton.addEventListener("click", saveNode);
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cheetah App</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>Cheetah App</h1>
+        <nav>
+            <a href="/">Home</a>
+            <!-- <a href="/add_node">Add Node</a>
+            <a href="/modify_node">Modify Node</a>
+            <a href="/view_nodes">View Nodes</a>
+            <a href="/add_edge">Add Edge</a>
+            <a href="/modify_edge">Modify Edge</a> -->
+            <a href="/nodes">Nodes</a>
+            <a href="/edges">Edges</a>
+            <a href="/shortest_path">Find Shortest Path</a>
+        </nav>
+    </header>
+    <main class="center">
+        {% if message %}
+            {% if message.find('successfully') > -1 %}
+                <p style="color: rgba(43, 125, 3, 0.819);">{{ message }}</p>
+            {% else %}
+                <p style="color: rgba(255, 68, 0, 0.819);">{{ message }}</p>
+            {% endif %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

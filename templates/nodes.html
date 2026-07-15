@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="text-center">Nodes</h2>
+<hr />
+
+
+<!-- Modal -->
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="node-modal">
+    <div class="modal-header">Node Information</div>
+    <div class="modal-body">
+        <!-- Form to Create or Update a Node -->
+        <!-- <form id="node-form"> -->
+        <input type="hidden" id="node_id">
+        <label>
+            Name:
+            <input type="text" id="name" required>
+        </label>
+        <label>
+            Latitude:
+            <input type="text" step="0.01" id="latitude" required>
+        </label>
+        <label>
+            Longitude:
+            <input type="text" step="0.01" id="longitude" required>
+        </label>
+        <!-- <button type="submit">Create/Update Node</button> -->
+        <!-- </form> -->
+    </div>
+    <div class="modal-footer">
+        <button id="save-node">Save</button>
+        <button id="close-modal">Cancel</button>
+    </div>
+</div>
+
+<!-- Table to View and Manage Nodes -->
+<div class="wrapper">
+    <div class="block-left">
+        <h2>Existing Nodes</h2>
+    </div>
+    <div class="block-right">
+        <button id="open-modal">Add New Node</button>
+    </div>
+</div>
+<table id="nodes-table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+    </tbody>
+</table>
+
+<script>
+    const apiUrl = "/api/nodes";
+
+    // Load all nodes and populate the table
+    async function loadNodes() {
+        const response = await fetch(apiUrl);
+        const nodes = await response.json();
+
+        const tableBody = document.querySelector("#nodes-table tbody");
+        tableBody.innerHTML = ""; // Clear table
+        document.getElementById("node_id").value = -1;
+
+        nodes.forEach(node => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+                    <td>${node.name}</td>
+                    <td>${node.latitude}</td>
+                    <td>${node.longitude}</td>
+                    <td class="action-buttons">
+                        <button onclick="editNode(${node.id}, '${node.name}', ${node.latitude}, ${node.longitude})">Edit</button>
+                        <button onclick="deleteNode(${node.id})">Delete</button>
+                    </td>
+                `;
+            tableBody.appendChild(row);
+        });
+    }
+
+    // Create or update a node
+    // document.getElementById("node-form").addEventListener("submit", async (event) => {
+    //     event.preventDefault();
+    async function saveNode() {
+        const id = document.getElementById("node_id").value;
+        const name = document.getElementById("name").value;
+        const lati = parseFloat(document.getElementById("latitude").value);
+        const long = parseFloat(document.getElementById("longitude").value);
+
+        const apiUri = `${apiUrl}${(id > 0 ? `/${id}` : '')}`;
+        const verb = id > 0 ? "PUT" : "POST";
+
+        const response = await fetch(apiUri, {
+            method: verb,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name, latitude: lati, longitude: long }),
+        });
+        const result = await response.json();
+        //alert(result.message);
+
+        // document.getElementById("node-form").reset();
+        loadNodes();
+        closeModal();
+    }
+
+    // Populate the form for editing
+    function editNode(nodeId, name, latitude, longitude) {
+        document.getElementById("node_id").value = nodeId;
+        document.getElementById("name").value = name;
+        document.getElementById("latitude").value = latitude;
+        document.getElementById("longitude").value = longitude;
+        this.openModal();
+    }
+
+    // Delete a node
+    async function deleteNode(nodeId) {
+        const response = await fetch(`${apiUrl}/${nodeId}`, { method: "DELETE" });
+        const result = await response.json();
+        alert(result.message);
+        loadNodes();
+    }
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // modal
+    const modal = document.getElementById("node-modal");
+    const overlay = document.getElementById("overlay");
+    const openModalButton = document.getElementById("open-modal");
+    const closeModalButton = document.getElementById("close-modal");
+    const saveNodeButton = document.getElementById("save-node");
+
+    // Function to open the modal
+    function openModal() {
+        modal.style.display = "block";
+        overlay.style.display = "block";
+    }
+
+    // Function to close the modal
+    function closeModal() {
+        modal.style.display = "none";
+        overlay.style.display = "none";
+        clearModalFields();
+    }
+
+    // Function to clear modal fields
+    function clearModalFields() {
+        document.getElementById("node_id").value = -1;
+        document.getElementById("name").value = '';
+        document.getElementById("latitude").value = '';
+        document.getElementById("longitude").value = '';
+    }
+
+    // Event listeners
+    openModalButton.addEventListener("click", openModal);
+    closeModalButton.addEventListener("click", closeModal);
+    overlay.addEventListener("click", closeModal);
+    saveNodeButton.addEventListener("click", saveNode);
+    // modal
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // Load nodes on page load
+    loadNodes();
+</script>
+{% endblock %}

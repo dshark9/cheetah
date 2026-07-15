@@ -1,0 +1,318 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="text-center">Edges</h2>
+<hr />
+
+<!-- <button id="open-modal">Add Edge</button> -->
+<!-- Modal -->
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="edge-modal">
+    <div class="modal-header">Edge Information</div>
+    <div class="modal-body">
+
+        <!-- Form to Create or Update an Edge -->
+        <!-- <form id="edge-form"> -->
+        <input type="hidden" id="edge_id">
+        <label>
+            Start Node:
+            <select id="start_node" required>
+            </select>
+        </label>
+        <label>
+            End Node:
+            <select id="end_node" required>
+            </select>
+        </label>
+        <label>
+            Weight:
+            <input type="number" step="0.1" id="weight" required>
+        </label>
+        <!-- <label>
+            <input id="blocked" type="checkbox"> Block Edge
+        </label> -->
+        <!-- <button type="submit">Create/Update Edge</button>
+        </form> -->
+
+    </div>
+    <div class="modal-footer">
+        <button id="save-edge">Save</button>
+        <button id="close-modal">Cancel</button>
+    </div>
+</div>
+
+<!-- Table to View and Manage Edges -->
+<div class="wrapper">
+    <div class="block-left">
+        <h2>Existing Edges</h2>
+    </div>
+    <div class="block-right">
+        <button id="add-new-edge">Add New Edge</button>
+    </div>
+</div>
+<table id="edges-table">
+    <thead>
+        <tr>
+            <th>Start Node</th>
+            <th>End Node</th>
+            <th>Weight</th>
+            <th>Heuristic</th>
+            <th>Blocked</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+    </tbody>
+</table>
+
+<script>
+    const edgesApiUrl = "/api/edges";
+    const nodesApiUrl = "/api/nodes";
+
+    // Load all nodes for dropdowns
+    async function loadNodes() {
+        const response = await fetch(nodesApiUrl);
+        const nodes = await response.json();
+
+        const startNodeSelect = document.getElementById("start_node");
+        const endNodeSelect = document.getElementById("end_node");
+        startNodeSelect.innerHTML = "";
+        endNodeSelect.innerHTML = "";
+
+        const option = `<option value="-1">Select...</option>`;
+        startNodeSelect.innerHTML += option;
+        endNodeSelect.innerHTML += option;
+
+        nodes.forEach(node => {
+            const option = `<option value="${node.id}">${node.name}</option>`;
+            startNodeSelect.innerHTML += option;
+            endNodeSelect.innerHTML += option;
+        });
+    }
+
+    // Load all edges and populate the table
+    async function loadEdges() {
+        const response = await fetch(edgesApiUrl);
+        const edges = await response.json();
+
+        const tableBody = document.querySelector("#edges-table tbody");
+        tableBody.innerHTML = ""; // Clear table
+        document.getElementById("edge_id").value = -1;
+
+        const respn = await fetch("api/graph");
+        const graph = await respn.json();
+        // console.log(`edges => ${JSON.stringify(graph)}`);
+
+        edges.forEach(edge => {
+
+            //start td
+            const tdStarNode = document.createElement("td");
+            tdStarNode.textContent = edge.start_node;
+
+            //end td
+            const tdEndNode = document.createElement("td");
+            tdEndNode.textContent = edge.end_node;
+
+            // weight td
+            const tdWeightNode = document.createElement("td");
+            tdWeightNode.classList.add("text-center");
+            tdWeightNode.innerHTML = edge.weight > 100000 ? "&#8734;" : edge.weight;
+
+            // heuristic td
+            const tdHeuristicNode = document.createElement("td");
+            tdHeuristicNode.classList.add("text-center");
+            tdHeuristicNode.innerHTML = edge.heuristic > 100000 ? "&#8734;" : edge.heuristic.toFixed(6);
+
+            // blocked
+            // check box
+            const chbxBlocked = document.createElement('input');
+            chbxBlocked.type = 'checkbox';
+            chbxBlocked.className = 'edge-checkbox large custom';
+            chbxBlocked.checked = edge.weight > 100000;
+            chbxBlocked.id = 'chbxBlocked' + edge.id.toString().padStart(2, '0');
+            chbxBlocked.addEventListener('click', async () => {
+                //console.log(`${chbxBlocked.id} => ${chbxBlocked.checked}`);
+                try {
+                    const id = chbxBlocked.id.slice(-2);
+                    const blocked = chbxBlocked.checked;
+
+                    const apiUri = `${edgesApiUrl}/${id}/blocked`;
+                    const verb = "PATCH";
+
+                    const response = await fetch(apiUri, {
+                        method: verb,
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ blocked: blocked })
+                    });
+                    const result = await response.json();
+                    alert(result.message);
+                    loadEdges();
+                } catch (error) {
+                    console.error("Error blocking/unblocking edge:", error);
+                    alert("An error occurred while saving the edge.");
+                }
+            });
+            // td
+            const tdBlockedNode = document.createElement("td");
+            tdBlockedNode.classList.add("text-center");
+            tdBlockedNode.appendChild(chbxBlocked);
+
+            // actions
+            // buttons edit
+            const btnEdit = document.createElement('button');
+            btnEdit.setAttribute('id', edge.id);
+            btnEdit.setAttribute('startNodeId', edge.start_node_id);
+            btnEdit.setAttribute('endNodeId', edge.end_node_id);
+            btnEdit.setAttribute('weight', edge.weight);
+            btnEdit.addEventListener('click', () => {
+                document.getElementById("edge_id").value = btnEdit.getAttribute('id');
+                document.getElementById("start_node").value = btnEdit.getAttribute('startNodeId');
+                document.getElementById("start_node").disabled = true;
+                document.getElementById("end_node").value = btnEdit.getAttribute('endNodeId');
+                document.getElementById("end_node").disabled = true;
+                document.getElementById("weight").value = btnEdit.getAttribute('weight');
+                //document.getElementById("blocked").checked = weight > Number.MAX_SAFE_INTEGER;
+                this.openModal();
+            });
+            btnEdit.textContent = "Edit";
+            // buttons delete
+            const btnDelete = document.createElement('button');
+            btnDelete.setAttribute('id', edge.id);
+            btnDelete.addEventListener('click', async () => {
+                const response = await fetch(`${edgesApiUrl}/${edgeId}`, { method: "DELETE" });
+                const result = await response.json();
+                alert(result.message);
+                loadEdges();
+            });
+            btnDelete.textContent = "Delete";
+            // td
+            const tdActions = document.createElement("td");
+            tdActions.classList.add("action-buttons");
+            tdActions.appendChild(btnEdit);
+            tdActions.appendChild(btnDelete);
+
+            // append all elements
+            const row = document.createElement("tr");
+            row.appendChild(tdStarNode);
+            row.appendChild(tdEndNode);
+            row.appendChild(tdWeightNode);
+            row.appendChild(tdHeuristicNode);
+            row.appendChild(tdBlockedNode);
+            row.appendChild(tdActions);
+
+            tableBody.appendChild(row);
+        });
+    }
+
+    // Create or update an edge
+    // document.getElementById("edge-form").addEventListener("submit", async (event) => {
+    //     event.preventDefault();
+    async function saveEdge() {
+        try {
+            const id = document.getElementById("edge_id").value;
+            const startNodeId = document.getElementById("start_node").value;
+            const endNodeId = document.getElementById("end_node").value;
+            const weight = parseFloat(document.getElementById("weight").value);
+            // const blocked = document.getElementById("blocked").checked;
+
+            const apiUri = `${edgesApiUrl}${(id > 0 ? `/${id}` : '')}`;
+            const verb = id > 0 ? "PUT" : "POST";
+            const data = id > 0
+                // ? JSON.stringify({ weight: weight, blocked: blocked })
+                ? JSON.stringify({ weight: weight })
+                : JSON.stringify({ start_node_id: startNodeId, end_node_id: endNodeId, weight: weight });
+
+            const response = await fetch(apiUri, {
+                method: verb,
+                headers: { "Content-Type": "application/json" },
+                body: data
+            });
+            const result = await response.json();
+            alert(result.message);
+
+            // document.getElementById("edge-form").reset();
+            loadEdges();
+            closeModal();
+        } catch (error) {
+            console.error("Error saving edge:", error);
+            alert("An error occurred while saving the edge.");
+        }
+    }
+
+    async function blockUnblockEdge(id) {
+        try {
+            const apiUri = `${edgesApiUrl}/${id}/blocked`;
+            const verb = "PATCH";
+            const blocked = document.getElementById('chbxBlocked' + id).value;
+
+            const response = await fetch(apiUri, {
+                method: verb,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ blocked: blocked })
+            });
+            const result = await response.json();
+            alert(result.message);
+            loadEdges();
+        } catch (error) {
+            console.error("Error blocking/unblocking edge:", error);
+            alert("An error occurred while saving the edge.");
+        }
+    }
+    // });
+
+    // Delete an edge
+    async function deleteEdge(edgeId) {
+        const response = await fetch(`${edgesApiUrl}/${edgeId}`, { method: "DELETE" });
+        const result = await response.json();
+        alert(result.message);
+        loadEdges();
+    }
+
+    function addNewEdge() {
+        clearModalFields();
+        document.getElementById("start_node").disabled = false;
+        document.getElementById("end_node").disabled = false;
+        openModal();
+    };
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // modal
+    const modal = document.getElementById("edge-modal");
+    const overlay = document.getElementById("overlay");
+    const addNewEdgeButton = document.getElementById("add-new-edge");
+    const closeModalButton = document.getElementById("close-modal");
+    const saveEdgeButton = document.getElementById("save-edge");
+
+    // Function to open the modal
+    function openModal() {
+        modal.style.display = "block";
+        overlay.style.display = "block";
+    }
+
+    // Function to close the modal
+    function closeModal() {
+        modal.style.display = "none";
+        overlay.style.display = "none";
+        clearModalFields();
+    }
+
+    // Function to clear modal fields
+    function clearModalFields() {
+        document.getElementById("edge_id").value = -1;
+        document.getElementById("start_node").value = -1;
+        document.getElementById("end_node").value = -1;
+        document.getElementById("weight").value = 0;
+        // document.getElementById("blocked").checked = false;
+    }
+
+    // Event listeners
+    addNewEdgeButton.addEventListener("click", addNewEdge);
+    closeModalButton.addEventListener("click", closeModal);
+    overlay.addEventListener("click", closeModal);
+    saveEdgeButton.addEventListener("click", saveEdge);
+    // modal
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    // Load nodes and edges on page load
+    loadNodes();
+    loadEdges();
+</script>
+{% endblock %}
